@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Contact;
 use App\Mail\ContactMail;
+use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 
 class ContactController extends Controller
 {
+    use ApiResponse;
+
     // API Endpoint
     public function store(Request $request)
     {
@@ -27,10 +30,7 @@ class ContactController extends Controller
         Mail::to($adminEmail)->send(new ContactMail($validated));
         Mail::to($validated['email'])->send(new ContactMail($validated));
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Your message has been sent successfully!',
-        ]);
+        return $this->successResponse(['id' => $contact->id], 'Your message has been sent successfully!');
     }
 
     // Optional: List contacts in admin panel

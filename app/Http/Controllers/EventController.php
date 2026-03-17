@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class EventController extends Controller
 {
+    use ApiResponse;
+
     // AdminLTE: List all events
     public function index()
     {
@@ -95,12 +98,12 @@ class EventController extends Controller
     public function apiIndex()
     {
         $events = Event::latest()->get();
-        return response()->json($events);
+        return $this->successResponse($events, 'Events retrieved successfully');
     }
 
     public function apiShow($id)
     {
         $event = Event::findOrFail($id);
-        return response()->json($event);
+        return $this->successResponse($event, 'Event retrieved successfully');
     }
 }

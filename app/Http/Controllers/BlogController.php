@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Blog;
+use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class BlogController extends Controller
 {
+    use ApiResponse;
+
     // Show all blogs in AdminLTE table
     public function index()
     {
@@ -24,21 +27,59 @@ class BlogController extends Controller
     // Store new blog
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'banner_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'tags' => 'nullable|string',
-            'location' => 'nullable|string',
-            'description' => 'nullable|string',
+        \Log::info('=== BLOG UPLOAD START ===');
+        \Log::info('Request received', [
+            'method' => $request->method(),
+            'content_type' => $request->header('Content-Type'),
+            'has_banner_image' => $request->hasFile('banner_image'),
+            'files' => array_keys($request->allFiles()),
         ]);
 
-        if ($request->hasFile('banner_image')) {
-            $validated['banner_image'] = $request->file('banner_image')->store('blogs', 'public');
+        try {
+            // More lenient validation for diagnosis
+            $validated = $request->validate([
+                'title' => 'required|string|max:255',
+                'banner_image' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
+                'tags' => 'nullable|string',
+                'location' => 'nullable|string',
+                'description' => 'nullable|string',
+            ]);
+
+            \Log::info('Validation passed');
+
+            if ($request->hasFile('banner_image')) {
+                $file = $request->file('banner_image');
+                \Log::info('File found', [
+                    'name' => $file->getClientOriginalName(),
+                    'size' => $file->getSize(),
+                    'mime' => $file->getMimeType(),
+                    'error' => $file->getError(),
+                ]);
+                
+                // Try to store
+                $path = $file->store('blogs', 'public');
+                \Log::info('File stored successfully', ['path' => $path]);
+                $validated['banner_image'] = $path;
+            } else {
+                \Log::info('No banner image provided');
+            }
+
+            Blog::create($validated);
+            \Log::info('Blog created successfully');
+
+            return redirect()->route('blogs.index')->with('success', 'Blog created successfully.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            \Log::error('Validation failed', [
+                'errors' => $e->errors(),
+            ]);
+            return redirect()->back()->withInput()->withErrors($e->errors());
+        } catch (\Exception $e) {
+            \Log::error('Blog creation exception', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile() . ':' . $e->getLine(),
+            ]);
+            return redirect()->back()->withInput()->with('error', 'Error: ' . $e->getMessage());
         }
-
-        Blog::create($validated);
-
-        return redirect()->route('blogs.index')->with('success', 'Blog created successfully.');
     }
 
     // Show edit form
@@ -50,24 +91,51 @@ class BlogController extends Controller
     // Update existing blog
     public function update(Request $request, Blog $blog)
     {
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'banner_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'tags' => 'nullable|string',
-            'location' => 'nullable|string',
-            'description' => 'nullable|string',
-        ]);
+        \Log::info('=== BLOG UPDATE START ===', ['blog_id' => $blog->id]);
 
-        if ($request->hasFile('banner_image')) {
-            if ($blog->banner_image) {
-                Storage::disk('public')->delete($blog->banner_image);
+        try {
+            $validated = $request->validate([
+                'title' => 'required|string|max:255',
+                'banner_image' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
+                'tags' => 'nullable|string',
+                'location' => 'nullable|string',
+                'description' => 'nullable|string',
+            ]);
+
+            \Log::info('Validation passed for update');
+
+            if ($request->hasFile('banner_image')) {
+                $file = $request->file('banner_image');
+                \Log::info('New banner image provided', [
+                    'name' => $file->getClientOriginalName(),
+                    'size' => $file->getSize(),
+                ]);
+                
+                // Delete old image if exists
+                if ($blog->banner_image) {
+                    Storage::disk('public')->delete($blog->banner_image);
+                    \Log::info('Old image deleted');
+                }
+                
+                $path = $file->store('blogs', 'public');
+                $validated['banner_image'] = $path;
+                \Log::info('New image stored', ['path' => $path]);
             }
-            $validated['banner_image'] = $request->file('banner_image')->store('blogs', 'public');
+
+            $blog->update($validated);
+            \Log::info('Blog updated successfully');
+
+            return redirect()->route('blogs.index')->with('success', 'Blog updated successfully.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            \Log::error('Validation failed on update', ['errors' => $e->errors()]);
+            return redirect()->back()->withInput()->withErrors($e->errors());
+        } catch (\Exception $e) {
+            \Log::error('Blog update error', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile() . ':' . $e->getLine(),
+            ]);
+            return redirect()->back()->withInput()->with('error', 'Error: ' . $e->getMessage());
         }
-
-        $blog->update($validated);
-
-        return redirect()->route('blogs.index')->with('success', 'Blog updated successfully.');
     }
 
     // Delete a blog
@@ -87,18 +155,18 @@ class BlogController extends Controller
         if ($id) {
             $blog = Blog::find($id);
             if (!$blog) {
-                return response()->json(['message' => 'Blog not found'], 404);
+                return $this->notFoundResponse('Blog not found');
             }
-            return response()->json($blog);
+            return $this->successResponse($blog, 'Blog retrieved successfully');
         }
 
         $blogs = Blog::latest()->get();
-        return response()->json($blogs);
+        return $this->successResponse($blogs, 'Blogs retrieved successfully');
     }
 
     public function apiShow($id)
     {
         $blog = Blog::findOrFail($id);
-        return response()->json($blog);
+        return $this->successResponse($blog, 'Blog retrieved successfully');
     }
 }

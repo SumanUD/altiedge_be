@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Program;
+use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 
 class ProgramController extends Controller
 {
+    use ApiResponse;
+
     // AdminLTE: list programs
     public function index()
     {
@@ -70,12 +73,12 @@ class ProgramController extends Controller
     public function apiIndex()
     {
         $programs = Program::latest()->get();
-        return response()->json($programs);
+        return $this->successResponse($programs, 'Programs retrieved successfully');
     }
 
     public function apiShow($id)
     {
         $program = Program::findOrFail($id);
-        return response()->json($program);
+        return $this->successResponse($program, 'Program retrieved successfully');
     }
 }

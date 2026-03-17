@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\PageSection;
 use App\Models\PageRepeat;
+use App\Traits\ApiResponse;
 use Illuminate\Support\Facades\Storage;
 
 class PageCMSController extends Controller
 {
+    use ApiResponse;
+
     /**
      * Get all sections for a given page (used by Next.js frontend)
      */
@@ -17,10 +20,10 @@ class PageCMSController extends Controller
         $sections = PageSection::where('page_name', $page_name)->get();
         $repeats = PageRepeat::where('page_name', $page_name)->get();
 
-        return response()->json([
+        return $this->successResponse([
             'sections' => $sections,
             'repeats' => $repeats,
-        ]);
+        ], 'Page data retrieved successfully');
     }
 
     /**
@@ -28,25 +31,36 @@ class PageCMSController extends Controller
      */
     public function updateSection(Request $request)
     {
-        $validated = $request->validate([
-            'page_name' => 'required|string',
-            'section_key' => 'required|string',
-            'content' => 'nullable|string',
-        ]);
+        try {
+            $validated = $request->validate([
+                'page_name' => 'required|string',
+                'section_key' => 'required|string',
+                'content' => 'nullable|string',
+            ]);
 
-        $section = PageSection::updateOrCreate(
-            [
-                'page_name' => $validated['page_name'],
-                'section_key' => $validated['section_key'],
-            ],
-            ['content' => $validated['content']]
-        );
+            \Log::info('Updating page section', $validated);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Section updated successfully',
-            'data' => $section,
-        ]);
+            $section = PageSection::updateOrCreate(
+                [
+                    'page_name' => $validated['page_name'],
+                    'section_key' => $validated['section_key'],
+                ],
+                ['content' => $validated['content']]
+            );
+
+            \Log::info('Section updated successfully', ['id' => $section->id]);
+
+            return $this->successResponse($section, 'Section updated successfully');
+        } catch (\Exception $e) {
+            \Log::error('Page section update failed', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile() . ':' . $e->getLine(),
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 400);
+        }
     }
 
     /**
@@ -54,28 +68,52 @@ class PageCMSController extends Controller
      */
     public function storeRepeat(Request $request)
     {
-        $validated = $request->validate([
-            'page_name' => 'required|string',
-            'section_key' => 'required|string',
-            'name' => 'nullable|string',
-            'designation' => 'nullable|string',
-            'description' => 'nullable|string',
-            'image' => 'nullable|image|max:2048',
-        ]);
+        try {
+            $validated = $request->validate([
+                'page_name' => 'required|string',
+                'section_key' => 'required|string',
+                'name' => 'nullable|string',
+                'designation' => 'nullable|string',
+                'description' => 'nullable|string',
+                'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            ]);
 
-        $data = $validated;
+            \Log::info('Storing page repeat item', [
+                'page_name' => $validated['page_name'],
+                'section_key' => $validated['section_key'],
+                'has_image' => $request->hasFile('image'),
+            ]);
 
-        if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('uploads/page-repeats', 'public');
+            $data = $validated;
+
+            if ($request->hasFile('image')) {
+                $path = $request->file('image')->store('uploads/page-repeats', 'public');
+                $data['image'] = $path;
+                \Log::info('Image stored successfully', ['path' => $path]);
+            }
+
+            $repeat = PageRepeat::create($data);
+
+            \Log::info('Page repeat created successfully', ['id' => $repeat->id]);
+
+            return $this->successResponse($repeat, 'Item added successfully', 201);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            \Log::error('Page repeat validation failed', ['errors' => $e->errors()]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation error',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            \Log::error('Page repeat store failed', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile() . ':' . $e->getLine(),
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ], 400);
         }
-
-        $repeat = PageRepeat::create($data);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Item added successfully',
-            'data' => $repeat,
-        ]);
     }
 
     /**
@@ -89,10 +127,7 @@ class PageCMSController extends Controller
         }
         $repeat->delete();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Item deleted successfully',
-        ]);
+        return $this->successResponse(null, 'Item deleted successfully');
     }
 
     /**

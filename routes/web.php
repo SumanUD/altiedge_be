@@ -9,8 +9,10 @@ use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\PageCMSController;
 use App\Http\Controllers\FaqController;
 
-
-
+// Root path - Home page
+Route::get('/', function () {
+    return view('welcome');
+})->name('home');
 
 Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [LoginController::class, 'login'])->name('login.post');

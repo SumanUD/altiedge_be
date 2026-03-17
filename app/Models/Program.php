@@ -16,4 +16,8 @@ class Program extends Model
         'program_date',
         'description',
     ];
+
+    protected $casts = [
+        'program_date' => 'date',
+    ];
 }

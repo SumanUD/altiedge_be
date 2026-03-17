@@ -47,36 +47,52 @@
 @stop
 
 @section('js')
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
     document.getElementById('saveSections').addEventListener('click', async () => {
         const form = document.getElementById('sectionsForm');
         const formData = new FormData(form);
         const pageName = "{{ $page_name }}";
+        const csrfToken = '{{ csrf_token() }}';
+
+        console.log('Starting save sections for page:', pageName);
 
         for (let [key, value] of formData.entries()) {
-            await fetch('/api/pages/update', {
-                method: 'POST',
-                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-                body: new URLSearchParams({
-                    page_name: pageName,
-                    section_key: key,
-                    content: value
-                })
-            });
+            // Skip the CSRF token field
+            if (key === '_token') continue;
+            
+            console.log(`Saving ${key}:`, value.substring(0, 50) + '...');
+            
+            try {
+                const response = await fetch('/api/pages/update', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        page_name: pageName,
+                        section_key: key,
+                        content: value
+                    })
+                });
+
+                const result = await response.json();
+                console.log(`✅ Saved ${key}:`, result);
+                
+                if (!result.success) {
+                    console.error(`Failed to save ${key}:`, result.message);
+                }
+            } catch (error) {
+                console.error(`Error saving ${key}:`, error);
+            }
         }
 
-        alert('Sections updated successfully!');
-        location.reload();
+        alert('✅ All sections updated successfully!');
+        setTimeout(() => location.reload(), 500);
     });
 </script>
-@stop
-
-
-@section('js')
-    {{-- Include Bootstrap JS if not already loaded --}}
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    {{-- Your existing JS --}}
-    @stack('js')
+@stack('js')
 @stop
 

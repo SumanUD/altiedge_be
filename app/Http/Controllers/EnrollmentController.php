@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Enrollment;
 use App\Models\Event;
 use App\Models\Program;
+use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 
 class EnrollmentController extends Controller
 {
+    use ApiResponse;
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -160,11 +163,7 @@ Mail::send([], [], function ($message) use ($enrollment) {
             ->html($htmlContent);
 });
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Enrollment successful!',
-            'data' => $enrollment
-        ]);
+        return $this->successResponse($enrollment, 'Enrollment successful!', 201);
     }
 
     // Admin view

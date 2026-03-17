@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Faq;
+use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 
 class FaqController extends Controller
 {
+    use ApiResponse;
+
     // Show all FAQs
     public function index()
     {
@@ -67,6 +70,6 @@ class FaqController extends Controller
     public function apiIndex()
     {
         $faqs = Faq::where('is_active', true)->orderBy('id', 'desc')->get();
-        return response()->json($faqs);
+        return $this->successResponse($faqs, 'FAQs retrieved successfully');
     }
 }
